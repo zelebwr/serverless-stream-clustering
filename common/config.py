@@ -30,10 +30,15 @@ COL_ASSIGNMENTS = "assignments"
 COL_INSTANCES = "instances"
 
 # --- Fitur & micro-cluster (dipakai Extract dan Detect) ----------------------
-HASH_DIM = 8               # jumlah dimensi hashing token pesan
+HASH_DIM = 16              # jumlah dimensi hashing token pesan
+SEVERITY_INDEX = HASH_DIM  # posisi fitur severity di vektor (dipakai Detect)
+LENGTH_INDEX = HASH_DIM + 1
 D = HASH_DIM + 2           # + severity + panjang pesan  -> total dimensi vektor
+SEVERITY_WEIGHT = 2.0      # severity dikali bobot ini supaya FATAL jauh dari INFO
 MAX_MICROCLUSTERS = 200    # batas jumlah micro-cluster
 RADIUS_FACTOR = 2.0        # event masuk micro-cluster jika jarak <= faktor x radius
+MIN_RADIUS = 0.5           # batas minimum (micro-cluster N=1 radiusnya 0)
+CACHE_TTL_S = 2.0          # tiap instance me-refresh daftar micro-cluster dari Firestore tiap 2 detik
 
 # --- Producer / Protect ------------------------------------------------------
 DEFAULT_RATE = 50          # events per detik

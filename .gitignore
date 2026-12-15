@@ -16,3 +16,6 @@ output/*
 
 # macOS
 .DS_Store
+
+# Folder build untuk deploy Cloud Run functions
+build/
