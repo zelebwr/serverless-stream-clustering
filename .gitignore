@@ -1,0 +1,18 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Kredensial: JANGAN pernah di-commit
+.env
+*.key.json
+*-key.json
+service-account*.json
+credentials*.json
+
+# Hasil run (di-commit manual nanti untuk bukti report: git add -f output/...)
+output/*
+!output/.gitkeep
+
+# macOS
+.DS_Store
