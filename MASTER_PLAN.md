@@ -115,16 +115,19 @@ Dikirim ke Pub/Sub sebagai JSON (UTF-8). `event_id` unik dan berurutan mulai dar
 ### Firestore
 | Koleksi | Dokumen | Field |
 |---|---|---|
-| `microclusters` | `mc_<n>` | `N` (int), `LS_0..LS_{D-1}` (float), `SS_0..SS_{D-1}` (float), `first_ts`, `last_ts` |
-| `assignments` | `<event_id>` | `event_id`, `mc_id`, `ts_utc`, `raw`, `label` |
-| `instances` | `<instance_id>` | `first_seen`, `last_seen`, `count` |
+| `microclusters` | `mc_<8 hex acak>` | `N` (int), `LS_0..LS_{D-1}` (float), `SS_0..SS_{D-1}` (float), `first_ts`, `last_ts` (epoch detik UTC) |
+| `assignments` | `<event_id>` | `event_id`, `mc_id`, `ts_utc`, `source`, `line_no`, `raw`, `label` |
+| `instances` | `<instance_id>` | `first_seen`, `last_seen` (timestamp server), `count` (jumlah event diproses), `exec_ms_total` |
 
-`D` (dimensi vektor fitur) ada di `common/config.py`.
+- `D = 18` (16 dimensi hashing kata + severity + panjang pesan). Semua konstanta ada di `common/config.py`.
+- Fitur severity ada di indeks `SEVERITY_INDEX` (= 16), nilainya `0..2` (`SEVERITY_WEIGHT` × 0/0.4/0.7/1.0).
+- Untuk membaca dokumen Firestore jadi objek, pakai `MicroCluster.from_firestore(doc_id, doc_dict)` dari `extract/microcluster.py` (sudah ada `.center()` dan `.radius()`).
 
 ### File output (folder `output/`)
 - `custody.jsonl` — satu JSON per baris:
   `{"seq": 0, "ts_utc": "...", "type": "evidence|batch", "batch_start": 0, "batch_end": 99, "sha256": "...", "prev_hash": "..."}`
-- `microclusters.json` — hasil export koleksi `microclusters` (input Detect)
+- `microclusters.json` — list of `{"mc_id", "N", "LS": [D], "SS": [D], "center": [D], "radius", "first_ts", "last_ts"}` (input Detect)
+- `assignments.json` — list of dokumen `assignments` (lihat tabel di atas)
 - `outliers.csv` — kolom: `event_id,ts_utc,mc_id,reason,raw,label`
 - `metrics.json` — `{"events": int, "invocations": int, "max_instances": int, "duration_s": float, "avg_exec_ms": float, "memory_mb": int, "rate": int}`
 
@@ -229,17 +232,25 @@ serverless-stream-clustering/
 
 ### 👤 SALOMO — Modul 4 DETECT
 **File:** `detect/export_microclusters.py`, `detect/offline_dbscan.py`
-- `export_microclusters.py`: ambil semua dokumen `microclusters` dan `assignments` dari Firestore, simpan ke `output/microclusters.json` dan `output/assignments.json`
+- `export_microclusters.py`: ambil semua dokumen `microclusters` dan `assignments` dari Firestore, simpan ke `output/microclusters.json` dan `output/assignments.json` **dengan format yang sama** seperti hasil `extract/local_run.py` (pakai `MicroCluster.from_firestore(...).to_json()`)
 - `offline_dbscan.py`:
   ```
   python detect/offline_dbscan.py --eps 0.5 --min-samples 3
   ```
   - Hitung center = LS/N untuk setiap micro-cluster
   - Jalankan `sklearn.cluster.DBSCAN` dengan `sample_weight=N`
-  - Outlier = micro-cluster yang **noise** (label −1) **atau** N kecil (`--min-weight`)
-  - Petakan micro-cluster outlier → event lewat `assignments` → tulis `output/outliers.csv` (kolom `reason`, misalnya `"noise DBSCAN"` / `"micro-cluster kecil N=2"`)
+  - Outlier = micro-cluster yang memenuhi **salah satu**:
+    1. **noise** DBSCAN (label −1)
+    2. N kecil (`--min-weight`, default 2)
+    3. **severity tinggi**: `center[SEVERITY_INDEX] >= 0.9 * SEVERITY_WEIGHT` (`--severity-threshold`)
+  - ⚠️ Aturan 3 **penting**: di BGL semua anomali berlevel FATAL, dan jenis anomali terbanyak (TLB error, 60 baris) justru sering muncul, jadi tidak tertangkap kalau hanya pakai noise. Hasil uji coba Asya di BGL baris 1–1000: noise saja → F1 ≈ 0.15; noise + severity → **recall 1.00, precision ≈ 0.40, F1 ≈ 0.57**. Tugasmu: coba naikkan precision tanpa menurunkan recall banyak.
+  - Petakan micro-cluster outlier → event lewat `assignments` → tulis `output/outliers.csv` (kolom `reason`, misalnya `"noise DBSCAN"` / `"micro-cluster kecil N=2"` / `"severity FATAL"`)
   - Hitung **precision, recall, F1** terhadap `label` (anomali = label ≠ `-`), lalu cetak hasilnya
-- Selama Firestore belum siap, uji dengan **data dummy** (buat `microclusters.json` palsu)
+- **Data untuk tes sudah bisa dibuat sekarang, tanpa cloud:**
+  ```
+  python -m extract.local_run data/BGL_2k.log --end-line 1000
+  ```
+  → menghasilkan `output/microclusters.json` dan `output/assignments.json`
 - Cari nilai `eps` / `min-samples` terbaik **hanya di BGL baris 1–1000**, lalu catat di `report/REPORT.md`. Baris 1001–2000 disimpan untuk uji akhir saat gladi
 
 **Harus bisa dijelaskan:** beda clustering online (micro-cluster) dan offline (DBSCAN), arti eps dan min_samples, kenapa outlier = noise, arti precision/recall.
@@ -259,7 +270,8 @@ serverless-stream-clustering/
   - Tabel outlier dari `outliers.csv`
   - Timeline UTC outlier
   - Status custody (hasil `verify.py`)
-- Selama data asli belum ada, buat **file dummy** di `output/` supaya dashboard bisa dikerjakan duluan
+- Data micro-cluster & assignments untuk dashboard bisa dibuat sekarang: `python -m extract.local_run data/BGL_2k.log`. Untuk `outliers.csv`, `metrics.json`, dan data `instances`, pakai **file dummy** dulu sesuai kontrak di bagian 3
+- Catatan dari tes burst (8 instance paralel): micro-cluster jadi **241**, padahal berurutan hanya **78**, karena tiap instance belum sempat melihat micro-cluster buatan instance lain (cache 2 detik). Precision turun 0.40 → 0.33, recall tetap 1.00. **Masukkan temuan ini ke report** sebagai bagian analisis elastisitas
 - `report/REPORT.md` (paling lambat Rabu malam, final Kamis pagi): ringkasan, metodologi, hasil scaling (rate pelan vs burst), biaya, outlier beserta bukti (baris log asli + timestamp UTC + hash batch), akurasi, kesimpulan
 
 **Harus bisa dijelaskan:** rumus biaya, cara membaca dashboard, kenapa biaya serverless naik-turun mengikuti beban.
@@ -271,7 +283,7 @@ serverless-stream-clustering/
 | Waktu | Asya | Zelig | Evan | Salomo | Rama |
 |---|---|---|---|---|---|
 | **Selasa malam** | Skeleton repo + `common/` + push MASTER_PLAN | Buat/rapikan repo, invite semua | Clone repo, setup Python | Clone repo, setup Python | Clone repo, setup Python |
-| **Rabu pagi** | `extract/` di emulator | Setup GCP + `producer.py` | `hasher.py` + `verify.py` | `offline_dbscan.py` (data dummy) | `cost.py` + dashboard (data dummy) |
+| **Rabu pagi** | `extract/` di emulator ✅ | Setup GCP + `producer.py` | `hasher.py` + `verify.py` | `offline_dbscan.py` (data dummy) | `cost.py` + dashboard (data dummy) |
 | **Rabu 12.00** | — | ✅ GCP siap, Asya diinvite | — | — | — |
 | **Rabu 15.00 CHECKPOINT** | Semua push modul yang **bisa jalan sendiri** | ✅ | ✅ | ✅ | ✅ |
 | **Rabu sore–malam** | Integrasi + deploy bersama Zelig | Deploy ke GCP | Slide | Tuning eps + akurasi | Dashboard data asli + REPORT.md |
