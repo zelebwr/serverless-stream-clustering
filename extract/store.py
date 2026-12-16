@@ -33,6 +33,7 @@ def assignment_doc(event: Event, mc_id: str) -> dict:
     }
 
 
+# Versi tes: simpan di memori, tanpa Google Cloud
 class InMemoryStore:
     def __init__(self):
         self.clusters: dict[str, MicroCluster] = {}
@@ -41,6 +42,7 @@ class InMemoryStore:
     def get_clusters(self) -> list[MicroCluster]:
         return list(self.clusters.values())
 
+    # catat event; tolak kalau event_id sudah pernah ada
     def record(self, event: Event, x: np.ndarray, mc: MicroCluster, is_new: bool,
                ts: float, instance_id: str, exec_ms: float) -> bool:
         if event.event_id in self.assignments:
@@ -53,6 +55,7 @@ class InMemoryStore:
         return True
 
 
+# Versi cloud: semua instance berbagi micro-cluster lewat Firestore
 class FirestoreStore:
     def __init__(self, project: str = GCP_PROJECT, database: str = FIRESTORE_DATABASE):
         # Import di sini supaya InMemoryStore tetap bisa dipakai tanpa library Google
@@ -80,6 +83,7 @@ class FirestoreStore:
             self._loaded_at = time.time()
         return list(self._cache.values())
 
+    # INTI PENYIMPANAN: 1 batch atomik = assignment + update CF + catatan instance
     def record(self, event: Event, x: np.ndarray, mc: MicroCluster, is_new: bool,
                ts: float, instance_id: str, exec_ms: float) -> bool:
         from google.api_core.exceptions import AlreadyExists

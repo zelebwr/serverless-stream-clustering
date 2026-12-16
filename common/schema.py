@@ -13,6 +13,7 @@ from common.config import NORMAL_LABEL
 REQUIRED_FIELDS = ("event_id", "ts_utc", "source", "line_no", "raw", "label")
 
 
+# Satu baris log yang dikirim lewat Pub/Sub (kontrak data semua modul)
 @dataclass
 class Event:
     event_id: int   # unik, berurutan mulai dari 0
@@ -22,6 +23,7 @@ class Event:
     raw: str        # isi baris setelah label & epoch dibuang
     label: str      # "-" = normal; selain itu anomali. JANGAN dipakai sebagai fitur.
 
+    # True kalau label bukan '-' (hanya untuk evaluasi, bukan deteksi)
     @property
     def is_anomaly(self) -> bool:
         return self.label != NORMAL_LABEL
@@ -37,6 +39,7 @@ class Event:
         """Payload untuk dikirim ke Pub/Sub."""
         return self.to_json().encode("utf-8")
 
+    # dict -> Event, error kalau ada field yang hilang
     @classmethod
     def from_dict(cls, d: dict) -> "Event":
         missing = [f for f in REQUIRED_FIELDS if f not in d]

@@ -27,6 +27,7 @@ INSTANCE_ID = uuid.uuid4().hex[:12]
 _store = None  # dibuat saat event pertama, lalu dipakai ulang selama instance hidup
 
 
+# koneksi Firestore, dibuat sekali per instance lalu dipakai ulang
 def get_store():
     global _store
     if _store is None:
@@ -35,6 +36,7 @@ def get_store():
     return _store
 
 
+# '2005-06-03T15:42:50Z' -> detik epoch
 def utc_to_epoch(ts_utc: str) -> float:
     return datetime.fromisoformat(ts_utc.replace("Z", "+00:00")).timestamp()
 

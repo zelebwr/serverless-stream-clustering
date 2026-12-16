@@ -36,6 +36,7 @@ def peak_concurrency(instances: list[dict]) -> int:
     return peak
 
 
+# satu folder run -> satu baris di output/experiments.csv
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("run_dir", type=Path)

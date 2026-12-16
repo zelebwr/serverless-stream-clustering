@@ -24,6 +24,7 @@ SEVERITY_WORDS = {
 TOKEN_RE = re.compile(r"[a-z]{2,}")
 
 
+# log -> daftar kata (huruf saja; angka, hex, ID node dibuang)
 def tokenize(raw: str) -> list[str]:
     return TOKEN_RE.findall(raw.lower())
 
@@ -39,10 +40,12 @@ def token_bucket(token: str) -> int:
     return int(hashlib.md5(token.encode("utf-8")).hexdigest(), 16) % HASH_DIM
 
 
+# skor keparahan tertinggi di baris: FATAL=1, ERROR=0.7, WARN=0.4, lainnya 0
 def severity(tokens: list[str]) -> float:
     return max((SEVERITY_WORDS.get(t, 0.0) for t in tokens), default=0.0)
 
 
+# INTI FITUR: teks log -> 18 angka (16 hash kata + severity + panjang)
 def to_vector(raw: str) -> np.ndarray:
     tokens = tokenize(raw)
     vec = np.zeros(D)

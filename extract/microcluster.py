@@ -25,6 +25,7 @@ from common.config import D, MAX_MICROCLUSTERS, MIN_RADIUS, RADIUS_FACTOR
 
 
 @dataclass
+# Satu kelompok log mirip, diringkas jadi CF = (N, LS, SS)
 class MicroCluster:
     mc_id: str
     N: int
@@ -35,18 +36,22 @@ class MicroCluster:
     extra: dict = field(default_factory=dict)
 
     @classmethod
+    # micro-cluster baru berisi 1 event
     def new(cls, mc_id: str, x: np.ndarray, ts: float) -> "MicroCluster":
         return cls(mc_id, 1, x.copy(), x * x, ts, ts)
 
+    # titik tengah = LS / N
     def center(self) -> np.ndarray:
         return self.LS / self.N
 
+    # seberapa menyebar isinya, dihitung dari SS dan center
     def radius(self) -> float:
         c = self.center()
         variance = self.SS / self.N - c * c
         # max(..., 0): hasil pengurangan float kadang sedikit negatif (-1e-17)
         return float(np.sqrt(max(variance.sum(), 0.0)))
 
+    # masukkan 1 event: N+1, LS+x, SS+x²
     def absorb(self, x: np.ndarray, ts: float) -> None:
         self.N += 1
         self.LS = self.LS + x
@@ -65,6 +70,7 @@ class MicroCluster:
         return doc
 
     @classmethod
+    # dokumen Firestore -> objek MicroCluster
     def from_firestore(cls, mc_id: str, doc: dict) -> "MicroCluster":
         LS = np.array([doc.get(f"LS_{i}", 0.0) for i in range(D)])
         SS = np.array([doc.get(f"SS_{i}", 0.0) for i in range(D)])

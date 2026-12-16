@@ -24,6 +24,7 @@ from common.config import (COL_ASSIGNMENTS, COL_INSTANCES, COL_MICROCLUSTERS,
 COLLECTIONS = (COL_MICROCLUSTERS, COL_ASSIGNMENTS, COL_INSTANCES)
 
 
+# koneksi ke Firestore proyek kita
 def client():
     from google.cloud import firestore
     return firestore.Client(project=GCP_PROJECT, database=FIRESTORE_DATABASE)
@@ -34,6 +35,7 @@ def count(db, name: str) -> int:
     return int(db.collection(name).count().get()[0][0].value)
 
 
+# kosongkan 3 koleksi supaya run baru mulai dari nol
 def reset(db) -> None:
     for name in COLLECTIONS:
         before = count(db, name)
@@ -64,6 +66,7 @@ def wait(db, expected: int, timeout: float, stall: float) -> int:
         time.sleep(2)
 
 
+# CLI: reset | count | wait
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)

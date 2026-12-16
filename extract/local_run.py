@@ -37,6 +37,7 @@ def parse_line(line: str, line_no: int, event_id: int, source: str) -> Event:
     return Event(event_id, ts, source, line_no, rest, label)
 
 
+# baca log baris demi baris (read-only) -> Event
 def read_events(path: Path, start: int, end: int | None):
     event_id = 0
     with open(path, "r", encoding="utf-8", errors="replace") as f:  # read-only
@@ -47,6 +48,7 @@ def read_events(path: Path, start: int, end: int | None):
             event_id += 1
 
 
+# CLI: jalankan Extract pada file log tanpa Pub/Sub, tulis hasil ke output/
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("logfile", type=Path)
