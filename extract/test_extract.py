@@ -75,6 +75,15 @@ class TestProcessEvent(unittest.TestCase):
         main.handle(SimpleNamespace(data={"message": {"data": base64.b64encode(b"bukan json").decode()}}))
         self.assertEqual(main._store.assignments, {})
 
+    def test_local_parser_matches_producer_crlf_and_whitespace(self):
+        from collect.producer import parse_line as producer_parse
+        from extract.local_run import parse_line as local_parse
+
+        line = "-   1117838570  RAS KERNEL INFO generating core.123\r\n"
+        expected = producer_parse(line, 7, 0, "sample.log")
+        actual = local_parse(line, 7, 0, "sample.log")
+        self.assertEqual(actual, expected)
+
 
 if __name__ == "__main__":
     unittest.main()

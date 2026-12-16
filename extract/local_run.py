@@ -24,9 +24,16 @@ from extract.main import process_event
 
 
 def parse_line(line: str, line_no: int, event_id: int, source: str) -> Event:
-    """Format Loghub: <label> <epoch> <sisa baris>"""
-    label, epoch, rest = line.rstrip("\n").split(" ", 2)
-    ts = datetime.fromtimestamp(int(epoch), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """Parse exactly like the production producer, including CRLF and repeated spaces."""
+    parts = line.rstrip("\r\n").split(maxsplit=2)
+    if len(parts) != 3:
+        raise ValueError(f"baris {line_no}: expected <label> <epoch> <raw>")
+    label, epoch_text, rest = parts
+    try:
+        epoch = int(epoch_text)
+        ts = datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (ValueError, OverflowError, OSError) as exc:
+        raise ValueError(f"baris {line_no}: epoch tidak valid: {epoch_text!r}") from exc
     return Event(event_id, ts, source, line_no, rest, label)
 
 
