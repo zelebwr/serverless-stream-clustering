@@ -22,3 +22,8 @@ build/
 
 # PID/log emulator lokal
 infra/.emulators/
+data/BGL_100k.log
+
+# Dokumen pribadi / internal tim (tidak di-push)
+MASTER_PLAN.md
+*.docx
