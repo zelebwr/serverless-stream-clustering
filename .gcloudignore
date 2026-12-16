@@ -1,0 +1,23 @@
+# Deploy hanya membutuhkan common/, extract/, dan requirements.txt.
+.gcloudignore
+.git/
+.gitignore
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+*.key.json
+*-key.json
+service-account*.json
+credentials*.json
+
+# Evidence dan hasil lokal tidak boleh ikut ter-upload sebagai bagian image function.
+data/
+output/
+collect/
+protect/
+detect/
+report/
+infra/
+*.md

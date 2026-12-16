@@ -19,3 +19,6 @@ output/*
 
 # Folder build untuk deploy Cloud Run functions
 build/
+
+# PID/log emulator lokal
+infra/.emulators/
