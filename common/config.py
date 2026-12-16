@@ -22,8 +22,8 @@ METRICS_JSON = OUTPUT_DIR / "metrics.json"
 # (dilakukan otomatis oleh infra/start_emulators.sh).
 GCP_PROJECT = os.environ.get("GCP_PROJECT", "avid-atlas-476411-e3")
 GCP_REGION = os.environ.get("GCP_REGION", "asia-southeast2")  # Jakarta
-# Nama database Firestore yang dibuat Zelig (bukan "(default)")
-FIRESTORE_DATABASE = os.environ.get("FIRESTORE_DATABASE", "serverless-stream-clustering-database")
+# Database Firestore. "(default)" adalah satu-satunya yang mendapat free tier.
+FIRESTORE_DATABASE = os.environ.get("FIRESTORE_DATABASE", "(default)")
 PUBSUB_TOPIC = "events"
 
 # Nama koleksi Firestore (lihat MASTER_PLAN bagian 3)
