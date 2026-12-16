@@ -1,6 +1,7 @@
 # 1 Collect — Zelig
 
 File: `collect/producer.py`. Spesifikasi lengkap: MASTER_PLAN.md bagian 5 (ZELIG).
+Panduan operasional lengkap: `docs/RUNBOOK.md`.
 
 ## Tes offline
 
@@ -40,7 +41,15 @@ python protect/verify.py output/custody.jsonl data/BGL_2k.log
 - Pub/Sub tetap at-least-once; Extract menangani duplicate melalui idempotent Firestore write.
 - `event_id` dimulai dari 0 setiap producer run. Sampai Asya mengubah kontrak, jalankan satu run → export → reset Firestore (`microclusters`, `assignments`, `instances`) → run berikutnya.
 - Jangan pakai baris 1001–2000 BGL untuk tuning; itu holdout untuk gladi akhir.
+- `metrics.json` hanya diisi field Collect (`events`, `rate`, `duration_s`); field lain milik Report.
+- Output JSON memakai `Event.to_json()` (sort_keys, ensure_ascii=False) sehingga hash batch Protect cocok.
 
 ## Izin topic
 
 Topic emulator dibuat producer saat `make_pubsub_publisher()` pertama dipanggil. Topic cloud dibuat `infra/setup_gcp.sh`; producer tidak perlu Pub/Sub admin di runtime cloud.
+
+## Pertanyaan dosen yang mungkin muncul
+
+1. **Bagaimana rate limiting bekerja?** `RateLimiter` menargetkan waktu publish ke-i = `start + i/rate` dengan `time.monotonic`; kalau publish tertinggal, ia tidak mengejar dengan sleep negatif — jadi pacing rata-rata, bukan sleep tetap setelah setiap publish.
+2. **Kenapa queue menyerap burst?** Producer hanya mendorong ke Pub/Sub; fungsi serverless menarik/menerima sesuai kapasitas instance dan Pub/Sub menampung backlog, sehingga burst tidak hilang dan bisa diproses lebih lambat dari laju kirim.
+3. **Kenapa pace (rate) bukan throughput pemrosesan?** Pacing mengatur laju *pengiriman* pesan ke broker; berapa cepat Firestore/Extract selesai dan berapa instance naik ditentukan oleh platform dan diukur lewat Cloud Monitoring, bukan oleh argumen `--rate`.
