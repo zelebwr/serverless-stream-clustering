@@ -27,6 +27,18 @@ def canonical_batch(events: list[dict]) -> bytes:
     ).encode("utf-8")
 
 
+def record_hash(record: dict) -> str:
+    """SHA-256 of the whole custody record (all fields except record_hash itself).
+
+    Hashing only the batch content (``sha256``) would leave ts_utc, type, and the
+    batch range unprotected: editing them would not break the chain. Covering the
+    canonical JSON of the record makes every field tamper-evident.
+    """
+    payload = {key: value for key, value in record.items() if key != "record_hash"}
+    canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
 def _last_record() -> tuple[int, str]:
     if not CUSTODY_LOG.exists() or CUSTODY_LOG.stat().st_size == 0:
         return -1, GENESIS_HASH
@@ -35,7 +47,11 @@ def _last_record() -> tuple[int, str]:
     if not lines:
         return -1, GENESIS_HASH
     last = json.loads(lines[-1])
-    return int(last["seq"]), str(last["sha256"])
+    if "record_hash" not in last:
+        raise ValueError(
+            "custody.jsonl berformat lama (tanpa record_hash); hapus file itu lalu ulangi run"
+        )
+    return int(last["seq"]), str(last["record_hash"])
 
 
 def _append(record_type: str, content_hash: str,
@@ -50,6 +66,9 @@ def _append(record_type: str, content_hash: str,
         "sha256": content_hash,
         "prev_hash": previous_hash,
     }
+    # prev_hash baris berikutnya menunjuk record_hash baris ini, sehingga perubahan
+    # field apa pun (termasuk ts_utc/batch_start/batch_end) memutus rantai.
+    record["record_hash"] = record_hash(record)
     CUSTODY_LOG.parent.mkdir(parents=True, exist_ok=True)
     # The producer is the single writer. One append keeps each JSONL record intact.
     with CUSTODY_LOG.open("a", encoding="utf-8") as custody:

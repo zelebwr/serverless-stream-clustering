@@ -19,11 +19,16 @@ akhir run, dan `log_batch` setelah semua publish future batch ter-ack.
 
 ```json
 {"seq": 1, "ts_utc": "2026-12-16T11:47:36.505Z", "type": "batch",
- "batch_start": 0, "batch_end": 99, "sha256": "…", "prev_hash": "…"}
+ "batch_start": 0, "batch_end": 99, "sha256": "…", "prev_hash": "…", "record_hash": "…"}
 ```
 
 - `type`: `"evidence"` atau `"batch"`.
-- `prev_hash` record pertama = 64 nol (genesis); record berikutnya = `sha256` record sebelumnya.
+- `sha256` = hash **isi**: SHA-256 file evidence (record `evidence`) atau batch kanonik (record `batch`).
+- `record_hash` = SHA-256 JSON kanonik **seluruh record** kecuali `record_hash` itu sendiri
+  (`json.dumps(payload, sort_keys=True, ensure_ascii=False)`, UTF-8). Ini yang melindungi
+  `ts_utc`, `type`, `batch_start`, `batch_end`, `sha256`, dan `prev_hash` dari perubahan.
+- `prev_hash` record pertama = 64 nol (genesis); record berikutnya = `record_hash` record sebelumnya
+  (bukan `sha256`), sehingga satu field diubah di baris mana pun memutus rantai di baris itu.
 - Hash batch = SHA-256 dari JSON kanonik: `json.dumps(event, sort_keys=True, ensure_ascii=False)`
   satu event per baris + `\n`, UTF-8 — identik dengan `Event.to_json()`.
 
@@ -35,7 +40,8 @@ python protect/verify.py output/custody.jsonl data/BGL_2k.log
 # gagal : "TAMPERED at seq N" (exit 1)
 ```
 
-Yang diperiksa: urutan `seq` 0..n, field wajib lengkap, rantai `prev_hash`, tipe record valid,
+Yang diperiksa: urutan `seq` 0..n, field wajib lengkap, `record_hash` setiap baris dihitung ulang,
+rantai `prev_hash` menunjuk `record_hash` baris sebelumnya, tipe record valid,
 record pertama & terakhir `evidence`, tidak ada record `evidence` di tengah (satu file custody =
 satu run), rentang batch berurutan tanpa celah, dan hash evidence aktual sama dengan hash di
 record pertama dan terakhir.
@@ -43,11 +49,12 @@ record pertama dan terakhir.
 ## Tes offline
 
 ```bash
-python -m unittest protect.test_protect -v    # Ran 5 tests, OK
+python -m unittest protect.test_protect -v    # Ran 6 tests, OK
 ```
 
 Kasus: rantai evidence+batch valid, hash batch = SHA-256 JSON kanonik, record tengah diubah →
-`TamperError(seq=2)`, evidence diubah → gagal, batch kosong ditolak.
+`TamperError(seq=1)`, field metadata (`ts_utc`) diubah → `TamperError(seq=1)`, evidence diubah →
+gagal, batch kosong ditolak.
 
 Demo tamper manual (pada salinan sementara, bukan evidence asli):
 
@@ -69,6 +76,8 @@ Demo tamper manual (pada salinan sementara, bukan evidence asli):
 1. **Kenapa SHA-256?** Deterministik, satu arah, dan secara praktis bebas tabrakan; hash 256 bit
    membuat perubahan satu bit pun mengubah seluruh nilai sehingga mudah dideteksi.
 2. **Kenapa ada `prev_hash`?** Supaya perubahan/penghapusan satu record merusak semua record
-   setelahnya; verifier menolak di `seq` pertama yang tidak cocok.
+   setelahnya; verifier menolak di `seq` pertama yang tidak cocok. `prev_hash` menunjuk
+   `record_hash` (hash seluruh baris), bukan hanya `sha256` isi batch, sehingga mengubah `ts_utc`
+   atau rentang batch pun terdeteksi.
 3. **Apa buktinya evidence tidak berubah?** Hash file di record `evidence` pertama dan terakhir
    harus sama dengan SHA-256 file sekarang; kalau berbeda, verifier mencetak `TAMPERED at seq N`.

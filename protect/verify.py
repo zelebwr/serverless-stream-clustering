@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from protect.hasher import GENESIS_HASH, sha256_file
+from protect.hasher import GENESIS_HASH, record_hash, sha256_file
 
 
 class TamperError(ValueError):
@@ -43,10 +43,12 @@ def verify_chain(custody_path: str | Path, evidence_path: str | Path) -> None:
         seq = int(record.get("seq", index))
         if seq != index:
             _fail(seq, "seq tidak berurutan")
-        required = {"ts_utc", "type", "sha256", "prev_hash", "batch_start", "batch_end"}
+        required = {"ts_utc", "type", "sha256", "prev_hash", "batch_start", "batch_end", "record_hash"}
         if not required.issubset(record):
             _fail(seq, "field custody tidak lengkap")
-        expected_prev = GENESIS_HASH if index == 0 else records[index - 1]["sha256"]
+        if record["record_hash"] != record_hash(record):
+            _fail(seq, "record_hash tidak cocok (isi record diubah)")
+        expected_prev = GENESIS_HASH if index == 0 else records[index - 1]["record_hash"]
         if record["prev_hash"] != expected_prev:
             _fail(seq, "prev_hash tidak cocok")
         if record["type"] not in {"evidence", "batch"}:

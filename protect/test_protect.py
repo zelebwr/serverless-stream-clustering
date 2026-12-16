@@ -43,8 +43,8 @@ class ProtectTest(unittest.TestCase):
         rows = [json.loads(x) for x in self.custody.read_text().splitlines()]
         self.assertEqual([r["seq"] for r in rows], [0, 1, 2])
         self.assertEqual(rows[0]["prev_hash"], "0" * 64)
-        self.assertEqual(rows[1]["prev_hash"], rows[0]["sha256"])
-        self.assertEqual(rows[2]["prev_hash"], rows[1]["sha256"])
+        self.assertEqual(rows[1]["prev_hash"], rows[0]["record_hash"])
+        self.assertEqual(rows[2]["prev_hash"], rows[1]["record_hash"])
 
     def test_batch_hash_matches_canonical_event_json(self):
         batch_hash = self.make_chain()
@@ -58,7 +58,18 @@ class ProtectTest(unittest.TestCase):
         self.custody.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
         with self.assertRaises(verify.TamperError) as caught:
             verify.verify_chain(self.custody, self.evidence)
-        self.assertEqual(caught.exception.seq, 2)
+        # record_hash covers every field, so the edit is caught on the edited row itself.
+        self.assertEqual(caught.exception.seq, 1)
+
+    def test_tampered_metadata_field_fails(self):
+        self.make_chain()
+        rows = [json.loads(x) for x in self.custody.read_text().splitlines()]
+        rows[1]["ts_utc"] = "2020-01-01T00:00:00.000Z"
+        self.custody.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+        with self.assertRaises(verify.TamperError) as caught:
+            verify.verify_chain(self.custody, self.evidence)
+        self.assertEqual(caught.exception.seq, 1)
+        self.assertIn("record_hash", caught.exception.reason)
 
     def test_tampered_evidence_fails(self):
         self.make_chain()
