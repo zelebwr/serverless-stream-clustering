@@ -57,14 +57,3 @@ Mencakup kontrak JSON export, urutan alasan tiga aturan outlier, bukti `sample_w
 center = `LS/N` (via monkeypatch `DBSCAN.fit_predict`), CSV + metrik event, serta kasus tanpa
 label positif (header-only CSV, `accuracy=NOT_EVALUATED`).
 
-## Pertanyaan dosen yang mungkin muncul
-
-1. **Beda clustering online vs offline?** Online (Extract) hanya memutuskan event masuk
-   micro-cluster mana dengan satu kali lewat dan penyimpanan CF; offline (Detect) memandang semua
-   center sekaligus dengan DBSCAN untuk menemukan yang terisolasi.
-2. **Apa arti `eps` dan `min_samples`?** Dua center dianggap tetangga jika jaraknya <= `eps`;
-   `min_samples` (dengan bobot N) adalah ambang total bobot tetangga untuk menjadi core point;
-   titik yang bukan core dan tidak terjangkau core menjadi noise (−1).
-3. **Kenapa perlu aturan severity di samping noise?** Di BGL anomali paling banyak berlevel FATAL
-   dan jenisnya sering muncul sehingga membentuk cluster besar yang tidak dianggap noise; aturan
-   severity menangkapnya tanpa menunggu isolasi.
