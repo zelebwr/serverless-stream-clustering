@@ -15,7 +15,8 @@ import time
 import numpy as np
 
 from common.config import (CACHE_TTL_S, COL_ASSIGNMENTS, COL_INSTANCES,
-                           COL_MICROCLUSTERS, D, GCP_PROJECT)
+                           COL_MICROCLUSTERS, D, FIRESTORE_DATABASE,
+                           GCP_PROJECT)
 from common.schema import Event
 from extract.microcluster import MicroCluster
 
@@ -50,11 +51,11 @@ class InMemoryStore:
 
 
 class FirestoreStore:
-    def __init__(self, project: str = GCP_PROJECT):
+    def __init__(self, project: str = GCP_PROJECT, database: str = FIRESTORE_DATABASE):
         # Import di sini supaya InMemoryStore tetap bisa dipakai tanpa library Google
         from google.cloud import firestore
         self.fs = firestore
-        self.db = firestore.Client(project=project)
+        self.db = firestore.Client(project=project, database=database)
         self._cache: dict[str, MicroCluster] = {}
         self._loaded_at = 0.0
         self._registered = False

@@ -113,6 +113,9 @@ Didefinisikan di `common/schema.py` (dibuat oleh Asya).
 Dikirim ke Pub/Sub sebagai JSON (UTF-8). `event_id` unik dan berurutan mulai dari 0.
 
 ### Firestore
+- Project: `avid-atlas-476411-e3`, database: **`serverless-stream-clustering-database`** (bukan `(default)`)
+- Selalu buat client dengan `firestore.Client(project=GCP_PROJECT, database=FIRESTORE_DATABASE)`; dua konstanta itu ada di `common/config.py`
+
 | Koleksi | Dokumen | Field |
 |---|---|---|
 | `microclusters` | `mc_<8 hex acak>` | `N` (int), `LS_0..LS_{D-1}` (float), `SS_0..SS_{D-1}` (float), `first_ts`, `last_ts` (epoch detik UTC) |
