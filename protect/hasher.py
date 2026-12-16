@@ -11,6 +11,7 @@ from common.config import CUSTODY_LOG
 GENESIS_HASH = "0" * 64
 
 
+# SHA-256 seluruh berkas bukti
 def sha256_file(path: str | Path) -> str:
     digest = hashlib.sha256()
     with Path(path).open("rb") as evidence:
@@ -19,6 +20,7 @@ def sha256_file(path: str | Path) -> str:
     return digest.hexdigest()
 
 
+# batch event -> bytes yang selalu sama (urutan key tetap), supaya hash konsisten
 def canonical_batch(events: list[dict]) -> bytes:
     # Matches Event.to_json(): default separators, sorted keys, UTF-8, one line/event.
     return "".join(
@@ -39,6 +41,7 @@ def record_hash(record: dict) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
+# ambil nomor & hash catatan terakhir (ujung rantai)
 def _last_record() -> tuple[int, str]:
     if not CUSTODY_LOG.exists() or CUSTODY_LOG.stat().st_size == 0:
         return -1, GENESIS_HASH
@@ -54,6 +57,7 @@ def _last_record() -> tuple[int, str]:
     return int(last["seq"]), str(last["record_hash"])
 
 
+# INTI PROTECT: tambah 1 catatan yang menunjuk hash catatan sebelumnya (hash chain)
 def _append(record_type: str, content_hash: str,
             batch_start: int | None = None, batch_end: int | None = None) -> str:
     previous_seq, previous_hash = _last_record()
@@ -77,10 +81,12 @@ def _append(record_type: str, content_hash: str,
     return content_hash
 
 
+# catat hash berkas bukti (awal & akhir run)
 def log_evidence(path: str | Path) -> str:
     return _append("evidence", sha256_file(path))
 
 
+# catat hash 1 batch event yang sudah terkirim
 def log_batch(events: list[dict], batch_start: int, batch_end: int) -> str:
     if not events:
         raise ValueError("batch tidak boleh kosong")

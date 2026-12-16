@@ -20,6 +20,7 @@ USD_PER_GIB_SECOND = 0.0000025
 USD_PER_TIB_PUBSUB = 40.0
 
 
+# INTI BIAYA: request + vCPU-detik + GiB-detik + Pub/Sub -> total & per 1 juta event
 def estimate_cost(metrics: dict) -> dict:
     events = int(metrics["events"])
     invocations = int(metrics["invocations"])
@@ -52,6 +53,7 @@ def estimate_cost(metrics: dict) -> dict:
     }
 
 
+# CLI: baca metrics.json, tulis cost.json
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--metrics", type=Path, default=METRICS_JSON)

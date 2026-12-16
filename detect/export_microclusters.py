@@ -19,6 +19,7 @@ from common.config import (
 from extract.microcluster import MicroCluster
 
 
+# tulis JSON lewat file sementara, supaya tidak pernah setengah jadi
 def atomic_json(path: Path, value) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp_name = None
@@ -33,6 +34,7 @@ def atomic_json(path: Path, value) -> None:
             os.unlink(temp_name)
 
 
+# salin micro-cluster & assignment dari Firestore ke output/*.json
 def export_firestore(db, microclusters_path=MICROCLUSTERS_JSON,
                      assignments_path=ASSIGNMENTS_JSON) -> tuple[int, int]:
     mc_docs = sorted(db.collection(COL_MICROCLUSTERS).stream(), key=lambda doc: doc.id)
@@ -46,6 +48,7 @@ def export_firestore(db, microclusters_path=MICROCLUSTERS_JSON,
     return len(clusters), len(assignments)
 
 
+# CLI: export dari Firestore
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     args = parser.parse_args()

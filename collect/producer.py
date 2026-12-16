@@ -37,6 +37,7 @@ Publish = Callable[[Event], Any]
 LogBatch = Callable[[list[dict], int, int], str]
 
 
+# satu baris log -> Event (label, waktu UTC, isi)
 def parse_line(line: str, line_no: int, event_id: int, source: str) -> Event:
     """Ubah `<label> <epoch_seconds> <raw>` menjadi Event sesuai kontrak."""
     parts = line.rstrip("\r\n").split(maxsplit=2)
@@ -56,6 +57,7 @@ def parse_line(line: str, line_no: int, event_id: int, source: str) -> Event:
     return Event(event_id, ts_utc, source, line_no, raw, label)
 
 
+# baca log read-only, ambil rentang baris yang diminta
 def read_events(path: Path, start: int = 1, end: int | None = None) -> Iterable[Event]:
     """Yield event dari rentang nomor baris asli; event_id selalu mulai dari 0."""
     event_id = 0
@@ -69,6 +71,7 @@ def read_events(path: Path, start: int = 1, end: int | None = None) -> Iterable[
             event_id += 1
 
 
+# Penjaga kecepatan kirim: tepat N event per detik
 class RateLimiter:
     """Pace rata-rata berbasis monotonic clock, bukan sleep tetap setelah publish.
 
@@ -86,6 +89,7 @@ class RateLimiter:
         self.started = clock()
         self.index = 0
 
+    # tidur secukupnya sampai giliran event berikutnya
     def wait(self) -> None:
         target = self.started + self.index / self.rate
         self.index += 1
@@ -94,6 +98,7 @@ class RateLimiter:
             self.sleeper(delay)
 
 
+# tunggu Pub/Sub konfirmasi 1 batch, lalu hash batch itu (Protect)
 def _finish_batch(
     batch: list[Event], futures: list[Any], log_batch: LogBatch | None
 ) -> int:
@@ -110,6 +115,7 @@ def _finish_batch(
     return len(batch)
 
 
+# INTI COLLECT: kirim event satu per satu ke Pub/Sub, per 100 event dicatat ke custody
 def stream_events(
     events: Iterable[Event],
     publish: Publish,
@@ -146,6 +152,7 @@ def stream_events(
     return count
 
 
+# koneksi ke topic Pub/Sub 'events'
 def make_pubsub_publisher() -> Publish:
     """Import Google hanya pada run nyata agar dry-run/test tetap ringan."""
     from google.cloud import pubsub_v1
@@ -171,6 +178,7 @@ def make_pubsub_publisher() -> Publish:
     return publish
 
 
+# sambungan ke fungsi hash milik modul Protect
 def get_custody_hooks():
     """Ambil API Protect tanpa membuat ulang implementasi milik Evan."""
     try:
@@ -185,6 +193,7 @@ def get_custody_hooks():
     return log_evidence, log_batch
 
 
+# tulis jumlah event, rate, durasi ke metrics.json
 def update_metrics(
     events: int, rate: int, duration_s: float, path: Path = METRICS_JSON
 ) -> None:
@@ -217,6 +226,7 @@ def update_metrics(
             os.unlink(temp_name)
 
 
+# opsi CLI: --rate, --batch-size, --start-line, --end-line, --dry-run
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -232,6 +242,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+# CLI: hash bukti -> kirim semua event -> hash bukti lagi
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)

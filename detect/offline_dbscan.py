@@ -22,6 +22,7 @@ from common.config import (
 FIELDS = ["event_id", "ts_utc", "mc_id", "reason", "raw", "label"]
 
 
+# baca file JSON berisi list
 def load_list(path: str | Path):
     value = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(value, list):
@@ -29,6 +30,7 @@ def load_list(path: str | Path):
     return value
 
 
+# pusat tiap micro-cluster = LS / N
 def centers(clusters: list[dict]) -> np.ndarray:
     rows = []
     for cluster in clusters:
@@ -39,6 +41,7 @@ def centers(clusters: list[dict]) -> np.ndarray:
     return np.asarray(rows, dtype=float)
 
 
+# INTI DETECT: DBSCAN pada pusat micro-cluster, bobot = N; label -1 = noise
 def run_dbscan(clusters: list[dict], eps: float, min_samples: int) -> np.ndarray:
     if not clusters:
         return np.asarray([], dtype=int)
@@ -48,6 +51,7 @@ def run_dbscan(clusters: list[dict], eps: float, min_samples: int) -> np.ndarray
     )
 
 
+# alasan outlier: noise DBSCAN / kecil (N <= min-weight) / severity FATAL
 def cluster_reasons(cluster: dict, dbscan_label: int, min_weight: int,
                     severity_threshold: float) -> list[str]:
     reasons = []
@@ -62,6 +66,7 @@ def cluster_reasons(cluster: dict, dbscan_label: int, min_weight: int,
     return reasons
 
 
+# mc_id -> alasan, hanya untuk micro-cluster yang ditandai
 def outlier_reason_map(clusters: list[dict], eps: float, min_samples: int,
                        min_weight: int, severity_threshold: float) -> dict[str, str]:
     labels = run_dbscan(clusters, eps, min_samples)
@@ -73,6 +78,7 @@ def outlier_reason_map(clusters: list[dict], eps: float, min_samples: int,
     return result
 
 
+# tulis semua event di micro-cluster outlier ke outliers.csv
 def export_outliers(assignments: list[dict], reasons: dict[str, str],
                     path: str | Path = OUTLIERS_CSV) -> list[dict]:
     outliers = []
@@ -96,6 +102,7 @@ def export_outliers(assignments: list[dict], reasons: dict[str, str],
     return outliers
 
 
+# bandingkan dengan label: TP, FP, TN, FN -> precision, recall, F1
 def evaluate(assignments: list[dict], outlier_mc_ids: set[str]) -> dict:
     tp = fp = tn = fn = 0
     for row in assignments:
@@ -119,6 +126,7 @@ def evaluate(assignments: list[dict], outlier_mc_ids: set[str]) -> dict:
     }
 
 
+# CLI: jalankan Detect dengan parameter yang sudah dibekukan
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--microclusters", type=Path, default=MICROCLUSTERS_JSON)

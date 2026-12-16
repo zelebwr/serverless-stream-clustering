@@ -22,6 +22,7 @@ from common.schema import Event
 INSTANCES_JSON = OUTPUT_DIR / "instances.json"
 
 
+# waktu Firestore -> teks ISO
 def iso_timestamp(value):
     if value is None or isinstance(value, str):
         return value
@@ -30,6 +31,7 @@ def iso_timestamp(value):
     return str(value)
 
 
+# tulis JSON lewat file sementara, supaya tidak pernah setengah jadi
 def atomic_json(path: Path, value: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp_name = None
@@ -45,6 +47,7 @@ def atomic_json(path: Path, value: dict) -> None:
             os.unlink(temp_name)
 
 
+# salin koleksi instances dari Firestore ke instances.json
 def export_instances(db, path: Path = INSTANCES_JSON) -> list[dict]:
     rows = []
     for doc in sorted(db.collection(COL_INSTANCES).stream(), key=lambda item: item.id):
@@ -61,6 +64,7 @@ def export_instances(db, path: Path = INSTANCES_JSON) -> list[dict]:
     return rows
 
 
+# jumlah instance, event diproses, rata-rata waktu eksekusi
 def summarize_instances(rows: list[dict]) -> dict:
     count = sum(int(row.get("count", 0)) for row in rows)
     total_ms = sum(float(row.get("exec_ms_total", 0.0)) for row in rows)
@@ -71,6 +75,7 @@ def summarize_instances(rows: list[dict]) -> dict:
     }
 
 
+# total byte Pub/Sub (min 1 KB per pesan), untuk biaya
 def pubsub_bytes_from_assignments(path: Path = ASSIGNMENTS_JSON) -> int:
     assignments = json.loads(path.read_text(encoding="utf-8"))
     total = 0
@@ -85,6 +90,7 @@ def pubsub_bytes_from_assignments(path: Path = ASSIGNMENTS_JSON) -> int:
     return total
 
 
+# gabungkan metrik Report ke metrics.json tanpa menimpa field Collect
 def merge_metrics(metrics_path: Path, instances: list[dict], assignments_path: Path,
                   invocations: int | None = None, max_instances: int | None = None,
                   avg_exec_ms: float | None = None, memory_mb: int = 256,
@@ -113,6 +119,7 @@ def merge_metrics(metrics_path: Path, instances: list[dict], assignments_path: P
     return metrics
 
 
+# CLI: kumpulkan metrik satu run
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--metrics", type=Path, default=METRICS_JSON)

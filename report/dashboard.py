@@ -28,6 +28,7 @@ METRIC_FIELDS = (
 )
 
 
+# jumlah instance aktif dari waktu ke waktu (first_seen +1, last_seen -1)
 def instance_timeline(rows: list[dict]) -> pd.DataFrame:
     points = []
     for row in rows:
@@ -40,6 +41,7 @@ def instance_timeline(rows: list[dict]) -> pd.DataFrame:
     return frame
 
 
+# event per detik selama instance aktif
 def processing_rate(rows: list[dict], events: int) -> float | None:
     """events / span(first_seen..last_seen) from observed instance windows, or None."""
     stamps = [
@@ -56,10 +58,12 @@ def processing_rate(rows: list[dict], events: int) -> float | None:
     return events / span_s
 
 
+# field metrics.json yang belum ada
 def missing_metric_fields(metrics: dict) -> list[str]:
     return [field for field in METRIC_FIELDS if field not in metrics]
 
 
+# baca instances.json kalau ada
 def load_instances() -> tuple[list[dict] | None, pd.DataFrame | None]:
     if not INSTANCES_PATH.exists():
         return None, None
@@ -67,6 +71,7 @@ def load_instances() -> tuple[list[dict] | None, pd.DataFrame | None]:
     return rows, instance_timeline(rows)
 
 
+# baris kartu angka: event, rate, instance, biaya
 def render_metric_row(metrics: dict, rows: list[dict] | None,
                       timeline: pd.DataFrame | None) -> None:
     cost = estimate_cost(metrics)
@@ -119,6 +124,7 @@ def render_metrics(rows: list[dict] | None, timeline: pd.DataFrame | None) -> No
     render_metric_row(metrics, rows, timeline)
 
 
+# panel grafik instance, timeline outlier, dan status custody
 def render_panels(timeline: pd.DataFrame | None) -> None:
     st.subheader("Observed instance windows")
     if timeline is not None:
@@ -160,6 +166,7 @@ def render_panels(timeline: pd.DataFrame | None) -> None:
             st.error(str(exc))
 
 
+# seluruh halaman dashboard ringkasan satu run
 def render() -> None:
     """Streamlit UI. Kept in a function so importing helpers has no side effects."""
     st.set_page_config(page_title="Forensic Stream Clustering", layout="wide")

@@ -13,6 +13,7 @@ if str(ROOT) not in sys.path:
 from protect.hasher import GENESIS_HASH, record_hash, sha256_file
 
 
+# Error kalau rantai custody rusak (dicatat nomor catatannya)
 class TamperError(ValueError):
     def __init__(self, seq: int, reason: str):
         self.seq = int(seq)
@@ -24,6 +25,7 @@ def _fail(seq: int, reason: str):
     raise TamperError(seq, reason)
 
 
+# INTI VERIFY: hitung ulang semua hash, cek rantai & berkas bukti tidak berubah
 def verify_chain(custody_path: str | Path, evidence_path: str | Path) -> None:
     try:
         lines = Path(custody_path).read_text(encoding="utf-8").splitlines()
@@ -76,6 +78,7 @@ def verify_chain(custody_path: str | Path, evidence_path: str | Path) -> None:
         _fail(records[-1]["seq"], "hash evidence akhir tidak cocok")
 
 
+# CLI: cetak OK atau FAIL
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("custody", type=Path)
