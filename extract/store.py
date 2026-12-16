@@ -21,6 +21,9 @@ from common.schema import Event
 from extract.microcluster import MicroCluster
 
 
+IDLE_REREGISTER_S = 30.0  # jeda antar-run selalu lebih lama dari ini
+
+
 def assignment_doc(event: Event, mc_id: str) -> dict:
     """Catatan event -> micro-cluster. Dipakai Detect untuk memetakan outlier ke baris log asli."""
     return {
@@ -59,6 +62,7 @@ class FirestoreStore:
         self._cache: dict[str, MicroCluster] = {}
         self._loaded_at = 0.0
         self._registered = False
+        self._last_record = 0.0  # time.time() tulisan terakhir instance ini
 
     def get_clusters(self) -> list[MicroCluster]:
         """Daftar micro-cluster disimpan sementara (cache) di memori instance dan
@@ -111,6 +115,11 @@ class FirestoreStore:
         # 3. Catatan instance: untuk menghitung scaling (berapa instance aktif) dan biaya
         inst = {"last_seen": fs.SERVER_TIMESTAMP, "count": fs.Increment(1),
                 "exec_ms_total": fs.Increment(exec_ms)}
+        # Instance yang masih hangat bisa dipakai lagi oleh run berikutnya (setelah
+        # Firestore di-reset). Kalau sudah lama menganggur, anggap run baru dan tulis
+        # ulang first_seen, supaya jendela aktif instance di run baru tetap lengkap.
+        if time.time() - self._last_record > IDLE_REREGISTER_S:
+            self._registered = False
         if not self._registered:
             inst["first_seen"] = fs.SERVER_TIMESTAMP
         batch.set(in_ref, inst, merge=True)
@@ -120,6 +129,7 @@ class FirestoreStore:
         except AlreadyExists:
             return False  # event duplikat dari Pub/Sub, aman diabaikan
         self._registered = True
+        self._last_record = time.time()
 
         # Samakan cache lokal supaya event berikutnya di instance ini langsung melihat perubahan
         if is_new:
