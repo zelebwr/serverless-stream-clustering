@@ -21,7 +21,7 @@ SA="${EXTRACT_SERVICE_ACCOUNT:-stream-extract@$PROJECT.iam.gserviceaccount.com}"
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"
 cp -R "$ROOT/common" "$ROOT/extract" "$BUILD_DIR/"
-cp "$ROOT/requirements.txt" "$BUILD_DIR/requirements.txt"
+cp "$ROOT/requirements-runtime.txt" "$BUILD_DIR/requirements.txt"
 cp "$ROOT/infra/main.py" "$BUILD_DIR/main.py"
 cp "$ROOT/.gcloudignore" "$BUILD_DIR/.gcloudignore"
 
