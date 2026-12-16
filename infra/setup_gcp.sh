@@ -37,6 +37,7 @@ APIS=(
   firestore.googleapis.com
   monitoring.googleapis.com
   logging.googleapis.com
+  billingbudgets.googleapis.com
 )
 gcloud services enable "${APIS[@]}" --project="$PROJECT"
 
@@ -92,7 +93,7 @@ fi
 # mata uang/filter tertentu. Kalau gagal, tetap lanjut dan buat alert manual di Console.
 if [[ -n "${BILLING_ACCOUNT:-}" ]]; then
   EXISTING_BUDGET="$(gcloud billing budgets list --billing-account="$BILLING_ACCOUNT" \
-    --filter="display_name=$BUDGET_NAME" --format='value(name)')"
+    --filter="display_name=$BUDGET_NAME" --format='value(name)' 2>/dev/null || true)"
   if [[ -z "$EXISTING_BUDGET" ]]; then
     if ! gcloud billing budgets create --billing-account="$BILLING_ACCOUNT" \
       --display-name="$BUDGET_NAME" --budget-amount=5USD \
@@ -102,6 +103,13 @@ if [[ -n "${BILLING_ACCOUNT:-}" ]]; then
       echo "WARNING: CLI gagal membuat budget (INVALID_ARGUMENT). Lanjutkan, lalu buat manual:"
       echo "  Billing > Budgets & alerts > Create budget > scope $PROJECT > amount 5 > alerts 50/90/100%"
     fi
+  fi
+  # A budget is only an alert, not a cap: prove it exists before any billable run.
+  VERIFIED_BUDGET="$(gcloud billing budgets list --billing-account="$BILLING_ACCOUNT" \
+    --filter="display_name=$BUDGET_NAME" --format='value(name)' 2>/dev/null || true)"
+  if [[ -z "$VERIFIED_BUDGET" ]]; then
+    echo "WARNING: budget '$BUDGET_NAME' belum terverifikasi lewat CLI. Lanjutkan, lalu buat/cek manual:"
+    echo "  Billing > Budgets & alerts > Create budget > scope $PROJECT > amount 5 > alerts 50/90/100%"
   fi
 else
   echo "WARNING: BILLING_ACCOUNT kosong; buat budget alert \$5 manual di Console sekarang."
