@@ -127,6 +127,19 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(merged["observed_instances"], 1)
         self.assertEqual(merged["metrics_source"], "firestore-pre-write-proxy")
 
+    def test_dashboard_reports_missing_metric_fields(self):
+        from report.dashboard import missing_metric_fields
+
+        self.assertEqual(missing_metric_fields({"events": 20}), [
+            "duration_s", "invocations", "max_instances",
+            "avg_exec_ms", "memory_mb", "pubsub_bytes",
+        ])
+        complete = {
+            "events": 1, "duration_s": 1.0, "invocations": 1, "max_instances": 1,
+            "avg_exec_ms": 1.0, "memory_mb": 256, "pubsub_bytes": 1000,
+        }
+        self.assertEqual(missing_metric_fields(complete), [])
+
     def test_pubsub_bytes_uses_canonical_event_json_with_1kb_minimum(self):
         small = {
             "event_id": 0, "ts_utc": "2005-06-03T15:42:50Z", "mc_id": "mc_a",

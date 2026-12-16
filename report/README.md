@@ -43,10 +43,15 @@ storage tidak termasuk.
 
 ## Dashboard
 
-Panel: 4 metrik utama (events, events/detik, max instances, estimasi biaya gross), caption
-`metrics_source`, grafik instance aktif (dari `instances.json`, "observed windows"), tabel +
-scatter outlier UTC, dan tombol verifikasi custody (`protect/verify.py`). File yang belum ada
-ditampilkan sebagai peringatan/error yang jelas, bukan angka nol palsu. UI dibungkus fungsi
+Panel: 4 metrik utama — Events, **Publish rate (ev/s)** (events / durasi producer; itu pacing
+kirim, bukan kecepatan proses), label instance (`Max instances` bila `metrics_source` =
+`cloud-monitoring`, selain itu `Instances used (observed)` karena dokumen Firestore hanya
+menghitung ID unik yang pernah muncul), dan estimasi biaya gross — plus caption `metrics_source`.
+Bila `instances.json` ada: caption **Processing rate (ev/s)** (events / rentang
+first_seen..last_seen) dan **observed peak concurrency** dari timeline. Juga grafik instance
+aktif, tabel + scatter outlier UTC, dan tombol verifikasi custody (`protect/verify.py`). File yang belum ada ditampilkan sebagai peringatan, bukan angka nol palsu: bila `metrics.json`
+hilang atau belum lengkap (producer hanya menulis `events`/`rate`/`duration_s`), baris metrik
+dilewati dengan peringatan tetapi panel instalasi/outlier/custody tetap tampil. UI dibungkus fungsi
 `render()` supaya helper `instance_timeline` bisa diimpor tanpa menjalankan Streamlit.
 
 ## Tes offline

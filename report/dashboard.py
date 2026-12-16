@@ -20,6 +20,13 @@ from report.cost import estimate_cost
 
 INSTANCES_PATH = OUTPUT_DIR / "instances.json"
 
+# Fields the metric row / cost estimate read directly. Producer alone writes only
+# events, rate, duration_s; the rest come from report/metrics.py.
+METRIC_FIELDS = (
+    "events", "duration_s", "invocations", "max_instances",
+    "avg_exec_ms", "memory_mb", "pubsub_bytes",
+)
+
 
 def instance_timeline(rows: list[dict]) -> pd.DataFrame:
     points = []
@@ -33,29 +40,88 @@ def instance_timeline(rows: list[dict]) -> pd.DataFrame:
     return frame
 
 
-def render() -> None:
-    """Streamlit UI. Kept in a function so importing the helper has no side effects."""
-    st.set_page_config(page_title="Forensic Stream Clustering", layout="wide")
-    st.title("Stream Clustering Forensic Timeline")
-    st.caption("Firestore instance windows are observational proxies; cloud max scaling comes from Monitoring.")
+def processing_rate(rows: list[dict], events: int) -> float | None:
+    """events / span(first_seen..last_seen) from observed instance windows, or None."""
+    stamps = [
+        pd.to_datetime(row.get(key), utc=True)
+        for row in rows
+        for key in ("first_seen", "last_seen")
+        if row.get(key)
+    ]
+    if not stamps or events <= 0:
+        return None
+    span_s = (max(stamps) - min(stamps)).total_seconds()
+    if span_s <= 0:
+        return None
+    return events / span_s
 
-    if not METRICS_JSON.exists():
-        st.error(f"Missing {METRICS_JSON}; run the pipeline first.")
-        st.stop()
-    metrics = json.loads(METRICS_JSON.read_text(encoding="utf-8"))
+
+def missing_metric_fields(metrics: dict) -> list[str]:
+    return [field for field in METRIC_FIELDS if field not in metrics]
+
+
+def load_instances() -> tuple[list[dict] | None, pd.DataFrame | None]:
+    if not INSTANCES_PATH.exists():
+        return None, None
+    rows = json.loads(INSTANCES_PATH.read_text(encoding="utf-8"))
+    return rows, instance_timeline(rows)
+
+
+def render_metric_row(metrics: dict, rows: list[dict] | None,
+                      timeline: pd.DataFrame | None) -> None:
     cost = estimate_cost(metrics)
+    events = int(metrics["events"])
     duration = float(metrics["duration_s"])
-    throughput = float(metrics["events"]) / duration if duration > 0 else 0.0
+    # Producer duration, not processing time: publish pacing only (lihat label).
+    publish_rate = events / duration if duration > 0 else 0.0
+    proc_rate = processing_rate(rows, events) if rows is not None else None
+    peak_observed = (
+        int(timeline["active_observed"].max())
+        if timeline is not None and not timeline.empty else None
+    )
+
+    # Cloud Monitoring gives real max concurrency; Firestore document count only
+    # counts unique instance IDs that ever appeared, so label it honestly.
+    is_cloud = metrics.get("metrics_source") == "cloud-monitoring"
+    instance_label = "Max instances" if is_cloud else "Instances used (observed)"
+
     columns = st.columns(4)
-    columns[0].metric("Events", int(metrics["events"]))
-    columns[1].metric("Events/second", f"{throughput:.2f}")
-    columns[2].metric("Max instances", int(metrics["max_instances"]))
+    columns[0].metric("Events", events)
+    columns[1].metric("Publish rate (ev/s)", f"{publish_rate:.2f}")
+    columns[2].metric(instance_label, int(metrics["max_instances"]))
     columns[3].metric("Estimated gross cost", f"${cost['total_cost']:.8f}")
     st.caption(f"Metrics source: {metrics.get('metrics_source', 'unspecified')}")
+    if proc_rate is not None:
+        st.caption(
+            f"Processing rate (ev/s): {proc_rate:.2f} "
+            "(events / first_seen..last_seen span in instances.json)"
+        )
+    if peak_observed is not None:
+        st.caption(f"Observed peak concurrency (instance windows): {peak_observed}")
 
+
+def render_metrics(rows: list[dict] | None, timeline: pd.DataFrame | None) -> None:
+    """Metric row. Missing/partial metrics.json gives a warning, never fake zeros."""
+    if not METRICS_JSON.exists():
+        st.warning(
+            f"Missing {METRICS_JSON}; run the pipeline first (producer + report/metrics.py). "
+            "Panels below use whatever artifacts exist."
+        )
+        return
+    metrics = json.loads(METRICS_JSON.read_text(encoding="utf-8"))
+    missing = missing_metric_fields(metrics)
+    if missing:
+        st.warning(
+            "metrics.json belum lengkap (kurang: " + ", ".join(missing) + "). "
+            "Jalankan report/metrics.py setelah producer run; baris metrik dilewati."
+        )
+        return
+    render_metric_row(metrics, rows, timeline)
+
+
+def render_panels(timeline: pd.DataFrame | None) -> None:
     st.subheader("Observed instance windows")
-    if INSTANCES_PATH.exists():
-        timeline = instance_timeline(json.loads(INSTANCES_PATH.read_text(encoding="utf-8")))
+    if timeline is not None:
         if timeline.empty:
             st.info("No instance records.")
         else:
@@ -92,6 +158,16 @@ def render() -> None:
                 st.error(result.stdout.strip() or result.stderr.strip() or "Verification failed")
         except (OSError, subprocess.TimeoutExpired) as exc:
             st.error(str(exc))
+
+
+def render() -> None:
+    """Streamlit UI. Kept in a function so importing helpers has no side effects."""
+    st.set_page_config(page_title="Forensic Stream Clustering", layout="wide")
+    st.title("Stream Clustering Forensic Timeline")
+    st.caption("Firestore instance windows are observational proxies; cloud max scaling comes from Monitoring.")
+    rows, timeline = load_instances()
+    render_metrics(rows, timeline)
+    render_panels(timeline)
 
 
 if __name__ == "__main__":
