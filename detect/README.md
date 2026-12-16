@@ -42,6 +42,9 @@ tuning_source: BGL_2k.log lines 1-1000 only
 holdout_used_for_tuning: false
 ```
 
+Disimpan di `output/frozen-config.json`. Log lengkap 63 kombinasi ada di `output/tuning-log.txt`.
+Default argparse `offline_dbscan.py` sudah sama dengan config beku ini, jadi menjalankan tanpa flag
+pun tetap memakai parameter beku (dikunci oleh `test_cli_defaults_use_frozen_parameters`).
 Baseline (eps 0.5, min-samples 3, min-weight 2): outliers=241, precision 0.398340, recall 1.000000,
 F1 0.569733. Config terpilih: **outliers=229, TP=96, FP=133, TN=771, FN=0,
 precision 0.419214, recall 1.000000, F1 0.590769**. Semua nilai eps 0.2–1.0 memberi hasil identik
@@ -57,3 +60,14 @@ Mencakup kontrak JSON export, urutan alasan tiga aturan outlier, bukti `sample_w
 center = `LS/N` (via monkeypatch `DBSCAN.fit_predict`), CSV + metrik event, serta kasus tanpa
 label positif (header-only CSV, `accuracy=NOT_EVALUATED`).
 
+## Pertanyaan dosen yang mungkin muncul
+
+1. **Beda clustering online vs offline?** Online (Extract) hanya memutuskan event masuk
+   micro-cluster mana dengan satu kali lewat dan penyimpanan CF; offline (Detect) memandang semua
+   center sekaligus dengan DBSCAN untuk menemukan yang terisolasi.
+2. **Apa arti `eps` dan `min_samples`?** Dua center dianggap tetangga jika jaraknya <= `eps`;
+   `min_samples` (dengan bobot N) adalah ambang total bobot tetangga untuk menjadi core point;
+   titik yang bukan core dan tidak terjangkau core menjadi noise (−1).
+3. **Kenapa perlu aturan severity di samping noise?** Di BGL anomali paling banyak berlevel FATAL
+   dan jenisnya sering muncul sehingga membentuk cluster besar yang tidak dianggap noise; aturan
+   severity menangkapnya tanpa menunggu isolasi.

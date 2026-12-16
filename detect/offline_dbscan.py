@@ -124,7 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--microclusters", type=Path, default=MICROCLUSTERS_JSON)
     parser.add_argument("--assignments", type=Path, default=ASSIGNMENTS_JSON)
     parser.add_argument("--output", type=Path, default=OUTLIERS_CSV)
-    # default = hasil tuning pada BGL baris 1-1000
+    # Defaults are the frozen tuning configuration (BGL lines 1-1000); keep in sync
+    # with output/frozen-config.json so an omitted flag cannot run an unfrozen config.
     parser.add_argument("--eps", type=float, default=0.5)
     parser.add_argument("--min-samples", type=int, default=2)
     parser.add_argument("--min-weight", type=int, default=1,
